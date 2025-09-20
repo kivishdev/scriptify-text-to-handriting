@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scriptify - Text to Handwriting Converter</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Patrick+Hand&family=Reenie+Beanie&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #f5f7fa 0%, #e4edf5 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1300px;
+      width: 100%;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: linear-gradient(90deg, #6a11cb 0%, #2575fc 100%);
+      color: white;
+      padding: 25px 40px;
+      text-align: center;
+    }
+
+    header h1 { font-size: 2.4rem; margin-bottom: 8px; }
+    header p { font-weight: 300; opacity: 0.95; }
+
+    .app-container {
+      display: grid;
+      grid-template-columns: 1fr 380px; /* left vs right */
+      min-height: 600px;
+      position: relative;
+    }
+
+    /* Divider */
+    .app-container::after {
+      content: '';
+      position: absolute;
+      top: 0; bottom: 0; left: calc(100% - 380px);
+      width: 2px;
+      background: linear-gradient(to bottom, #6a11cb, #2575fc);
+      opacity: 0.7;
+    }
+
+    /* Left - Notebook */
+    .notebook-section {
+      background: #fdfbf7;
+      padding: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .paper {
+      background: #fffdf7;
+      border: 1px solid #e6d9c3;
+      border-radius: 12px;
+      width: 100%;
+      height: 520px;
+      padding: 40px 30px;
+      position: relative;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+    .paper::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 60px;
+      width: 2px;
+      height: 100%;
+      background: rgba(255,0,0,0.4);
+    }
+    .lines {
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(to bottom,
+                  transparent 0px, transparent 27px,
+                  rgba(0,0,255,0.1) 28px);
+      pointer-events: none;
+    }
+    #handwriting-output {
+      position: relative;
+      z-index: 2;
+      min-height: 100%;
+      font-size: 22px;
+      line-height: 30px;
+      padding-left: 14px;
+      word-wrap: break-word;
+    }
+
+    /* Right - Controls */
+    .controls-section {
+      background: #fafafa;
+      padding: 30px;
+      display: flex;
+      flex-direction: column;
+    }
+    .control-group { margin-bottom: 25px; }
+    .control-group h3 { font-size: 1.05rem; margin-bottom: 12px; color: #2c3e50; }
+
+    textarea {
+      width: 100%; height: 120px;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-family: 'Poppins', sans-serif;
+      resize: vertical;
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+    .btn {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      margin-top: 10px;
+      transition: all 0.2s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(90deg, #6a11cb, #2575fc);
+      color: #fff;
+    }
+    .btn-primary:hover { transform: translateY(-2px); }
+    .btn-secondary { background: #f0f4f8; color: #333; }
+    .btn-secondary:hover { background: #e0e7ee; }
+
+    select, input[type="color"], input[type="range"] {
+      width: 100%; padding: 10px;
+      border: 1px solid #ddd; border-radius: 8px;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    .range-values {
+      display: flex; justify-content: space-between;
+      font-size: 0.85rem; color: #777;
+    }
+
+    .action-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    /* Fonts */
+    .handwriting-normal { font-family: 'Patrick Hand', cursive; }
+    .handwriting-casual { font-family: 'Reenie Beanie', cursive; font-size: 28px; }
+    .handwriting-sketch { font-family: 'Gochi Hand', cursive; }
+
+    footer {
+      text-align: center;
+      padding: 15px;
+      font-size: 0.9rem;
+      color: #777;
+      background: #f9f9f9;
+    }
+
+    /* ---------------- Media Queries ---------------- */
+
+    /* Tablet screens */
+    @media (max-width: 999px) {
+      .app-container {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto;
+      }
+
+      .app-container::after { display: none; }
+
+      .paper {
+        height: 450px;   /* thoda chhota */
+        margin-bottom: 20px;
+      }
+
+      #handwriting-output {
+        font-size: 20px; /* readability */
+        line-height: 28px;
+      }
+    }
+
+    /* Mobile screens */
+    @media (max-width: 599px) {
+      header h1 { font-size: 1.6rem; }
+      header p { font-size: 0.9rem; }
+
+      .paper {
+        height: 360px;  /* aur chhota */
+        padding: 20px;
+      }
+
+      #handwriting-output {
+        font-size: 18px;  /* text fit properly */
+        line-height: 26px;
+      }
+
+      textarea {
+        height: 100px;
+        font-size: 0.9rem;
+      }
+
+      .controls-section {
+        padding: 20px;
+      }
+
+      .btn {
+        padding: 8px 14px;
+        font-size: 0.9rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Scriptify ✍️</h1>
+      <p>Turn your text into beautiful, realistic handwriting instantly</p>
+    </header>
+
+    <div class="app-container">
+      <!-- Left Notebook -->
+      <section class="notebook-section">
+        <div class="paper">
+          <div class="lines"></div>
+          <div id="handwriting-output" class="handwriting-normal">
+            Type text on the right → It will appear here ✨
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Controls -->
+      <section class="controls-section">
+        <div class="control-group">
+          <h3>Your Text</h3>
+          <textarea id="input-text">The quick brown fox jumps over the lazy dog.</textarea>
+          <button id="generate-btn" class="btn btn-primary">Generate</button>
+        </div>
+
+        <div class="control-group">
+          <h3>Handwriting Style</h3>
+          <select id="font-style">
+            <option value="handwriting-normal">Normal</option>
+            <option value="handwriting-casual">Casual</option>
+            <option value="handwriting-sketch">Sketch</option>
+          </select>
+
+          <h3>Ink Color</h3>
+          <input type="color" id="ink-color" value="#333333">
+
+          <h3>Font Size</h3>
+          <input type="range" id="font-size" min="18" max="32" value="22">
+          <div class="range-values"><span>Small</span><span>Large</span></div>
+        </div>
+
+        <div class="control-group">
+          <h3>Export</h3>
+          <div class="action-buttons">
+            <button id="download-btn" class="btn btn-secondary">Download</button>
+            <button id="share-btn" class="btn btn-primary">Share</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      Scriptify © 2025 | Create handwritten notes without the effort
+    </footer>
+  </div>
+
+  <script>
+    const inputText = document.getElementById('input-text');
+    const generateBtn = document.getElementById('generate-btn');
+    const fontStyle = document.getElementById('font-style');
+    const inkColor = document.getElementById('ink-color');
+    const fontSize = document.getElementById('font-size');
+    const downloadBtn = document.getElementById('download-btn');
+    const shareBtn = document.getElementById('share-btn');
+    const output = document.getElementById('handwriting-output');
+
+    function updateHandwriting() {
+      output.textContent = inputText.value || 'Type something...';
+      output.className = fontStyle.value;
+      output.style.color = inkColor.value;
+      output.style.fontSize = `${fontSize.value}px`;
+    }
+
+    generateBtn.addEventListener('click', updateHandwriting);
+    fontStyle.addEventListener('change', updateHandwriting);
+    inkColor.addEventListener('input', updateHandwriting);
+    fontSize.addEventListener('input', updateHandwriting);
+
+    downloadBtn.addEventListener('click', () => {
+      html2canvas(document.querySelector('.paper')).then(canvas => {
+        const link = document.createElement('a');
+        link.download = 'handwriting.png';
+        link.href = canvas.toDataURL();
+        link.click();
+      });
+    });
+
+    shareBtn.addEventListener('click', () => {
+      if (navigator.share) {
+        html2canvas(document.querySelector('.paper')).then(canvas => {
+          canvas.toBlob(blob => {
+            const file = new File([blob], 'handwriting.png', { type: 'image/png' });
+            navigator.share({ title: 'My Handwriting', files: [file] });
+          });
+        });
+      } else {
+        alert('Sharing not supported in this browser.');
+      }
+    });
+
+    updateHandwriting();
+  </script>
+</body>
+</html>
